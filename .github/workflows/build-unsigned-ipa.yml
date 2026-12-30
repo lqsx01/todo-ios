@@ -1,0 +1,55 @@
+name: Build Unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 选择 Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成工程
+        run: xcodegen generate --spec project-free.yml
+
+      - name: Archive（不签名）
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project TodoGlass.xcodeproj \
+            -scheme TodoGlass \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/TodoGlass.xcarchive \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            | tail -40
+
+      - name: 打成 ipa
+        run: |
+          set -e
+          APP=$(find build/TodoGlass.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -1)
+          test -d "$APP"
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa && zip -qry TodoGlass-unsigned.ipa Payload
+          ls -lh
+
+      - name: 上传 ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: TodoGlass-unsigned-ipa
+          path: build/ipa/TodoGlass-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
