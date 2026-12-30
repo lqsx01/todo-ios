@@ -5,17 +5,23 @@ workflows:
     environment:
       xcode: latest
       vars:
+        APP_DIR: "待办清单-iOS"
         PROJECT: TodoGlass.xcodeproj
         SCHEME: TodoGlass
     scripts:
       - name: 生成 Xcode 工程
         script: |
           set -e
+          cd "$APP_DIR"
+          echo "当前目录: $(pwd)"
+          ls -la
           brew install xcodegen
           xcodegen generate --spec project-free.yml
+          ls -la
       - name: 编译（关闭签名）
         script: |
           set -e
+          cd "$APP_DIR"
           xcodebuild archive \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
@@ -31,6 +37,7 @@ workflows:
       - name: 打包成 ipa
         script: |
           set -e
+          cd "$APP_DIR"
           APP=$(find build/TodoGlass.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -1)
           echo "app: $APP"
           test -d "$APP"
@@ -41,4 +48,4 @@ workflows:
           zip -qry TodoGlass-unsigned.ipa Payload
           ls -lh
     artifacts:
-      - build/ipa/TodoGlass-unsigned.ipa
+      - "待办清单-iOS/build/ipa/*.ipa"
