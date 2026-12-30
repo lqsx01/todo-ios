@@ -1,0 +1,44 @@
+workflows:
+  ios-unsigned:
+    name: todo-ios-unsigned
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        PROJECT: TodoGlass.xcodeproj
+        SCHEME: TodoGlass
+    scripts:
+      - name: 生成 Xcode 工程
+        script: |
+          set -e
+          brew install xcodegen
+          xcodegen generate --spec project-free.yml
+      - name: 编译（关闭签名）
+        script: |
+          set -e
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/TodoGlass.xcarchive \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS=""
+      - name: 打包成 ipa
+        script: |
+          set -e
+          APP=$(find build/TodoGlass.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -1)
+          echo "app: $APP"
+          test -d "$APP"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa
+          zip -qry TodoGlass-unsigned.ipa Payload
+          ls -lh
+    artifacts:
+      - build/ipa/TodoGlass-unsigned.ipa
